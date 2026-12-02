@@ -22,6 +22,7 @@ import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.patrickgold.florisboard.FlorisApplication
 import dev.patrickgold.florisboard.FlorisImeService
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
 import dev.patrickgold.florisboard.ime.ImeUiMode
@@ -62,6 +63,8 @@ import org.k3lp.lib.text.K3Descriptor
 import org.k3lp.lib.text.K3String
 import org.k3lp.lib.text.K3StringOrDescriptor
 import org.k3lp.lib.text.asK3String
+import org.k3lp.lib.text.normalize
+import org.k3lp.lib.text.unicode.NormalizationForm
 import org.k3lp.model.K3Model
 import org.k3lp.model.layer.K3LayerId
 import org.k3lp.runtime.K3Content
@@ -93,6 +96,13 @@ class ImeController(
     private val breakIterators = BreakIterators()
     private val expectedContentQueue = ExpectedContentQueue()
     private var emitInterceptor = AtomicReference<EmitInterceptor?>(null)
+
+    /**
+     * Lazy accessor for the NLP manager. [FlorisApplication.getHack] is used because this class is not
+     * itself a [android.content.Context]; the application reference is guaranteed to be installed before
+     * the [ImeController] is constructed.
+     */
+    private val nlpManager get() = FlorisApplication.getHack().nlpManager.value
 
     val activeTouchModelOptions = combine<Any, TouchModelOptions>(
         prefs.keyboard.numberRow.asFlow(),
@@ -317,6 +327,7 @@ class ImeController(
         }
 
         override fun emitText(value: K3String) {
+            maybeAutoCommitBeforeSeparator(value)
             super.emitText(value)
             expectedContentQueue.push(state.content)
             reevaluateInputShiftState()
@@ -523,23 +534,57 @@ class ImeController(
         fun emitCompletion(candidate: SuggestionCandidate): Boolean {
             val text = candidate.text.toString()
             if (text.isEmpty() || state.editor.info.isRawInputEditor) return false
-//            val content = activeContent
-//            return if (content.composing.isValid) {
-//                phantomSpace.setActive(showComposingRegion = false, candidate = candidate)
-//                super.finalizeComposingText(text)
-//            } else {
-//                val isPhantomSpaceActive = phantomSpace.determine(text)
-//                phantomSpace.setActive(showComposingRegion = false, candidate = candidate)
-//                return if (isPhantomSpaceActive) {
-//                    super.commitText("$SPACE$text")
-//                } else {
-//                    super.commitText(text)
-//                }.also {
-//                    // handled in finalizeComposingText if content.composing.isValid
-//                    updateLastCommitPosition()
-//                }
-//            }
-            return false
+            return replaceComposingWordWith(text)
+        }
+
+        /**
+         * Auto-corrects the currently composed word right before a word separator (space, punctuation,
+         * newline) is emitted, if a high-confidence auto-commit candidate is available. MUST run before
+         * the separator emission, while the composing region of the word is still active.
+         */
+        private fun maybeAutoCommitBeforeSeparator(value: K3String) {
+            if (!prefs.suggestion.autoCorrectEnabled.get()) return
+            if (!state.flags.isComposingEnabled) return
+            val text = value.normalize(NormalizationForm.NFC).toText()
+            if (text.length != 1 || text[0].isLetterOrDigit()) return
+            val candidate = nlpManager.getAutoCommitCandidate() ?: return
+            replaceComposingWordWith(candidate.text.toString())
+        }
+
+        /**
+         * Replaces the currently composed word with [text], both in the editor and in the tracked content
+         * state. The input context is rebuilt from the editor's fresh surrounding text (via [resetContent])
+         * so that transform-rule tracking stays consistent with the edit.
+         */
+        private fun replaceComposingWordWith(text: String): Boolean {
+            val content = state.content
+            val composition = content.composition ?: return false
+            if (composition.isCollapsed()) return false
+            val typedWord = content.compositionText ?: return false
+            if (text == typedWord) return false
+            val textBefore = content.surroundingText.textBefore
+            val startInWindow = composition.min - content.offset
+            val endInWindow = composition.max - content.offset
+            if (startInWindow < 0 || endInWindow > textBefore.length) return false
+            val range = composition.asRange()
+            val newSelection = K3TextRange(composition.min + text.length)
+            state.editor.replaceText(range, text, newSelection, null)
+            val freshSurrounding = state.editor.getSurroundingText(50, 10)
+            if (freshSurrounding == K3SurroundingText.Empty) {
+                // Editor unreachable: mirror the change into the tracked state manually.
+                state = state.copy(
+                    content = content.copy(
+                        selection = newSelection,
+                        composition = null,
+                        surroundingText = content.surroundingText.copy(
+                            textBefore = textBefore.replaceRange(startInWindow, endInWindow, text),
+                        ),
+                    ),
+                )
+            } else {
+                resetContent(newSelection, freshSurrounding)
+            }
+            return true
         }
 
         override fun switchTouchLayer(newTouchLayerId: K3LayerId) {

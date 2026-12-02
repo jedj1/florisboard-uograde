@@ -146,12 +146,22 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val imeController = LocalImeController.current
     val nlpManager by context.nlpManager()
+    val subtypeManager by context.subtypeManager()
     val scope = rememberCoroutineScope()
 
     val imeState by imeController.activeState.collectAsState()
     val inlineSuggestions by NlpInlineAutofill.suggestions.collectAsState()
     LaunchedEffect(inlineSuggestions) {
         nlpManager.autoExpandCollapseSmartbarActions(null, inlineSuggestions)
+    }
+    // Predictive text trigger: whenever the composed word changes, ask the NLP manager for
+    // suggestions; when no word is composed (separator typed / cursor moved), clear the strip.
+    val composingWord = imeState.content.compositionText
+    LaunchedEffect(composingWord) {
+        when {
+            composingWord.isNullOrBlank() -> nlpManager.clearSuggestions()
+            prefs.suggestion.enabled.get() -> nlpManager.suggest(subtypeManager.activeSubtype, imeState.content)
+        }
     }
     val shouldShowInlineSuggestionsUi = AndroidVersion.ATLEAST_API30_R && inlineSuggestions.isNotEmpty()
 

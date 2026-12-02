@@ -23,6 +23,8 @@ import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
 import dev.patrickgold.florisboard.ime.nlp.SuggestionProvider
+import dev.patrickgold.florisboard.ime.nlp.WordSuggestionCandidate
+import dev.patrickgold.florisboard.ime.nlp.predictive.SuggestionEngine
 import dev.patrickgold.florisboard.lib.devtools.flogDebug
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -38,12 +40,22 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         // Default user ID used for all subtypes, unless otherwise specified.
         // See `ime/core/Subtype.kt` Line 210 and 211 for the default usage
         const val ProviderId = "org.florisboard.nlp.providers.latin"
+
+        /**
+         * Minimum normalized confidence for a word to be reported as a spelling error.
+         */
+        const val SpellingThreshold = 0.45
     }
 
     private val appContext by context.appContext()
 
     private val wordData = guardedByLock { mutableMapOf<String, Int>() }
     private val wordDataSerializer = MapSerializer(String.serializer(), Int.serializer())
+
+    // Predictive engine built lazily from the loaded dictionary. Rebuilt whenever the dictionary
+    // is (re)loaded, so user additions take effect on the next input session.
+    @Volatile
+    private var predictiveEngine: SuggestionEngine? = null
 
     override val providerId = ProviderId
 
@@ -87,14 +99,12 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         allowPossiblyOffensive: Boolean,
         isPrivateSession: Boolean,
     ): SpellingResult {
-        return when (word.lowercase()) {
-            // Use typo for typing errors
-            "typo" -> SpellingResult.typo(arrayOf("typo1", "typo2", "typo3"))
-            // Use grammar error if the algorithm can detect this. On Android 11 and lower grammar errors are visually
-            // marked as typos due to a lack of support
-            "gerror" -> SpellingResult.grammarError(arrayOf("grammar1", "grammar2", "grammar3"))
-            // Use valid word for valid input
-            else -> SpellingResult.validWord()
+        val suggestions = suggestionEngine().suggest(word, maxSuggestionCount)
+            .filter { it.confidence >= SpellingThreshold }
+            .map { it.word }
+        return when {
+            suggestions.isEmpty() -> SpellingResult.validWord()
+            else -> SpellingResult.typo(suggestions.toTypedArray())
         }
     }
 
@@ -105,22 +115,36 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         allowPossiblyOffensive: Boolean,
         isPrivateSession: Boolean,
     ): List<SuggestionCandidate> {
-        return emptyList()
-        /*val word = content.composingText.ifBlank { "next" }
-        val suggestions = buildList {
-            for (n in 0 until maxCandidateCount) {
-                add(WordSuggestionCandidate(
-                    text = "$word$n",
-                    secondaryText = if (n % 2 == 1) "secondary" else null,
-                    confidence = 0.5,
-                    isEligibleForAutoCommit = false,//n == 0 && word.startsWith("auto"),
-                    // We set ourselves as the source provider so we can get notify events for our candidate
-                    sourceProvider = this@LatinLanguageProvider,
-                ))
-            }
+        // The word currently being composed. If the composing region is empty there is nothing
+        // to suggest for.
+        val word = content.compositionText ?: return emptyList()
+        if (word.isBlank()) return emptyList()
+
+        val isCapitalized = word.first().isUpperCase()
+        val engineSuggestions = suggestionEngine().suggest(word, maxCandidateCount)
+        return engineSuggestions.map { suggestion ->
+            WordSuggestionCandidate(
+                text = if (isCapitalized) suggestion.word.capitalizeFirst() else suggestion.word,
+                confidence = suggestion.confidence,
+                isEligibleForAutoCommit = suggestion.isEligibleForAutoCommit,
+                sourceProvider = this@LatinLanguageProvider,
+            )
         }
-        return suggestions*/
     }
+
+    /**
+     * Returns the predictive engine for the loaded dictionary, building it on first use.
+     * Rebuilt whenever the dictionary is reloaded so runtime additions are picked up.
+     */
+    private fun suggestionEngine(): SuggestionEngine {
+        val existing = predictiveEngine
+        if (existing != null) return existing
+        val snapshot = wordData.withLock { it.toMap() }
+        return SuggestionEngine(snapshot).also { predictiveEngine = it }
+    }
+
+    private fun String.capitalizeFirst(): String =
+        if (isEmpty()) this else replaceFirstChar { it.titlecase() }
 
     override suspend fun notifySuggestionAccepted(subtype: Subtype, candidate: SuggestionCandidate) {
         // We can use flogDebug, flogInfo, flogWarning and flogError for debug logging, which is a wrapper for Logcat
