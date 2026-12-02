@@ -534,7 +534,7 @@ class ImeController(
         fun emitCompletion(candidate: SuggestionCandidate): Boolean {
             val text = candidate.text.toString()
             if (text.isEmpty() || state.editor.info.isRawInputEditor) return false
-            return replaceComposingWordWith(text)
+            return replaceComposingWordWith(text, appendSpaceAfter = true)
         }
 
         /**
@@ -548,7 +548,7 @@ class ImeController(
             val text = value.normalize(NormalizationForm.NFC).toText()
             if (text.length != 1 || text[0].isLetterOrDigit()) return
             val candidate = nlpManager.getAutoCommitCandidate() ?: return
-            replaceComposingWordWith(candidate.text.toString())
+            replaceComposingWordWith(candidate.text.toString(), appendSpaceAfter = false)
         }
 
         /**
@@ -556,7 +556,7 @@ class ImeController(
          * state. The input context is rebuilt from the editor's fresh surrounding text (via [resetContent])
          * so that transform-rule tracking stays consistent with the edit.
          */
-        private fun replaceComposingWordWith(text: String): Boolean {
+        private fun replaceComposingWordWith(text: String, appendSpaceAfter: Boolean): Boolean {
             val content = state.content
             val composition = content.composition ?: return false
             if (composition.isCollapsed()) return false
@@ -566,9 +566,18 @@ class ImeController(
             val startInWindow = composition.min - content.offset
             val endInWindow = composition.max - content.offset
             if (startInWindow < 0 || endInWindow > textBefore.length) return false
+            // A tapped suggestion continues the sentence: add one separating space when the word
+            // ends the text. Never add one when something (space, punctuation, more letters)
+            // already follows, and never in the auto-commit path (its separator is emitted next).
+            val nextChar = content.surroundingText.textAfter.firstOrNull()
+            val committedText = if (appendSpaceAfter && nextChar == null) {
+                text + " "
+            } else {
+                text
+            }
             val range = composition.asRange()
-            val newSelection = K3TextRange(composition.min + text.length)
-            state.editor.replaceText(range, text, newSelection, null)
+            val newSelection = K3TextRange(composition.min + committedText.length)
+            state.editor.replaceText(range, committedText, newSelection, null)
             val freshSurrounding = state.editor.getSurroundingText(50, 10)
             if (freshSurrounding == K3SurroundingText.Empty) {
                 // Editor unreachable: mirror the change into the tracked state manually.
@@ -577,7 +586,7 @@ class ImeController(
                         selection = newSelection,
                         composition = null,
                         surroundingText = content.surroundingText.copy(
-                            textBefore = textBefore.replaceRange(startInWindow, endInWindow, text),
+                            textBefore = textBefore.replaceRange(startInWindow, endInWindow, committedText),
                         ),
                     ),
                 )
