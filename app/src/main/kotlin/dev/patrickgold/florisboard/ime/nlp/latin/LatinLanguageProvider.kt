@@ -136,10 +136,14 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
      * Returns the predictive engine for the loaded dictionary, building it on first use.
      * Rebuilt whenever the dictionary is reloaded so runtime additions are picked up.
      */
-    private fun suggestionEngine(): SuggestionEngine {
-        val existing = predictiveEngine
-        if (existing != null) return existing
+    private suspend fun suggestionEngine(): SuggestionEngine {
+        predictiveEngine?.let { return it }
         val snapshot = wordData.withLock { it.toMap() }
+        if (snapshot.isEmpty()) {
+            // Dictionary not preloaded yet: serve a fallback engine without caching it,
+            // so the real one is built as soon as the dictionary is available.
+            return SuggestionEngine(snapshot)
+        }
         return SuggestionEngine(snapshot).also { predictiveEngine = it }
     }
 
