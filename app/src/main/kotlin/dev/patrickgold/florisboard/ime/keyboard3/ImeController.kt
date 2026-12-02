@@ -103,6 +103,7 @@ class ImeController(
      * the [ImeController] is constructed.
      */
     private val nlpManager get() = FlorisApplication.getHack().nlpManager.value
+    private val subtypeManager get() = FlorisApplication.getHack().subtypeManager.value
 
     val activeTouchModelOptions = combine<Any, TouchModelOptions>(
         prefs.keyboard.numberRow.asFlow(),
@@ -144,9 +145,12 @@ class ImeController(
             }
         }
 
-        // TODO proper stateful compilation
+        // TODO proper stateful compilation. The keyboard model is recompiled whenever the
+        // active subtype changes, so the layout always matches the selected language.
         scope.launch {
-            loadFoundationKeyboard(this@ImeController, storageController.activeStorage.value)
+            subtypeManager.activeSubtypeFlow.collect { subtype ->
+                loadFoundationKeyboard(this@ImeController, storageController.activeStorage.value, subtype.primaryLocale)
+            }
         }
     }
 
