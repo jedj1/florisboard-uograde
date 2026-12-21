@@ -18,6 +18,7 @@ import dev.patrickgold.florisboard.ime.text.key.KeyCode
 package dev.patrickgold.florisboard.ime.keyboard3
 
 import android.icu.text.BreakIterator
+import android.text.InputType
 import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.inputmethod.InputConnection
@@ -32,6 +33,7 @@ import dev.patrickgold.florisboard.ime.clipboard.provider.ItemType
 import dev.patrickgold.florisboard.ime.editor.FlorisEditorInfo
 import dev.patrickgold.florisboard.ime.editor.ImeOptions
 import dev.patrickgold.florisboard.ime.editor.InputAttributes
+import dev.patrickgold.florisboard.ime.nlp.PersonalLanguageModel
 import dev.patrickgold.florisboard.ime.io.StorageController
 import dev.patrickgold.florisboard.ime.keyboard.IncognitoMode
 import dev.patrickgold.florisboard.ime.keyboard3.extension.loadFoundationKeyboard
@@ -335,6 +337,11 @@ class ImeController(
             super.emitText(value)
             expectedContentQueue.push(state.content)
             reevaluateInputShiftState()
+            val text = value.normalize(NormalizationForm.NFC).toText()
+            if (text.isNotEmpty() && !text.last().isLetterOrDigit()) {
+                // A word-final separator just landed: the last word before the cursor is committed.
+                maybeLearnCommittedWordFromTextBefore()
+            }
         }
 
         override fun emitDescriptor(descriptor: K3Descriptor) {
@@ -552,6 +559,33 @@ class ImeController(
         }
 
         /**
+         * Records the just-committed word (and its predecessor for the bigram) into the personal
+         * language model, so the keyboard keeps learning the user's vocabulary and phrasings.
+         */
+        private fun maybeLearnCommittedWordFromTextBefore() {
+            if (!isLearningAllowed()) return
+            val trimmed = state.content.surroundingText.textBefore.trimEnd()
+            val word = trimmed.substringAfterLast(' ', "").lowercase()
+            if (word.length < 2 || !word[0].isLetter()) return
+            val previous = trimmed.substringBeforeLast(' ', "").substringAfterLast(' ', "").lowercase()
+                .takeIf { it.isNotEmpty() && it[0].isLetter() }
+            PersonalLanguageModel.get(FlorisApplication.getHack())?.learn(word, previous)
+        }
+
+        private fun isLearningAllowed(): Boolean {
+            if (prefs.suggestion.incognitoMode.get() || prefs.suggestion.forceIncognitoModeFromDynamic.get()) return false
+            val inputType = state.editor.info.base.inputType
+            val variation = inputType and InputType.TYPE_MASK_VARIATION
+            if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
+            return variation != InputType.TYPE_TEXT_VARIATION_PASSWORD &&
+                variation != InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD &&
+                variation != InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD &&
+                variation != InputType.TYPE_TEXT_VARIATION_URI &&
+                variation != InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS &&
+                variation != InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+        }
+
+        /**
          * Auto-corrects the currently composed word right before a word separator (space, punctuation,
          * newline) is emitted, if a high-confidence auto-commit candidate is available. MUST run before
          * the separator emission, while the composing region of the word is still active.
@@ -609,6 +643,13 @@ class ImeController(
                 reevaluateInputShiftState()
             } else {
                 resetContent(newSelection, freshSurrounding)
+            }
+            if (appendSpaceAfter && isLearningAllowed()) {
+                val previous = textBefore.take(startInWindow).trimEnd()
+                    .substringAfterLast(' ', "").lowercase()
+                    .takeIf { it.isNotEmpty() && it[0].isLetter() }
+                PersonalLanguageModel.get(FlorisApplication.getHack())
+                    ?.learn(text.lowercase(), previous)
             }
             return true
         }
