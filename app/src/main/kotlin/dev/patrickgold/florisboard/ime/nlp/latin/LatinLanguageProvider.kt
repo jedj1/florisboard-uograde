@@ -115,10 +115,23 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
         allowPossiblyOffensive: Boolean,
         isPrivateSession: Boolean,
     ): List<SuggestionCandidate> {
-        // The word currently being composed. If the composing region is empty there is nothing
-        // to suggest for.
-        val word = content.compositionText ?: return emptyList()
-        if (word.isBlank()) return emptyList()
+        // The word currently being composed. If the composing region is empty there is no word
+        // to suggest for, so fall back to next-word suggestions from the dictionary's most
+        // frequent words (capitalized when the cursor sits at a sentence start).
+        val word = content.compositionText
+        if (word.isNullOrBlank()) {
+            val textBefore = content.surroundingText.textBefore
+            val atSentenceStart = textBefore.isBlank() ||
+                textBefore.trimEnd().lastOrNull() in setOf('.', '!', '?')
+            return suggestionEngine().topWords(maxCandidateCount).map { s ->
+                WordSuggestionCandidate(
+                    text = if (atSentenceStart) s.word.capitalizeFirst() else s.word,
+                    confidence = s.confidence,
+                    isEligibleForAutoCommit = false,
+                    sourceProvider = this@LatinLanguageProvider,
+                )
+            }
+        }
 
         val isCapitalized = word.first().isUpperCase()
         val engineSuggestions = suggestionEngine().suggest(word, maxCandidateCount)

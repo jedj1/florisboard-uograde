@@ -53,10 +53,10 @@
         <key id="A-tilde" output="Ã" />
         <key id="A-ring" output="Å" />
         <key id="A-charon" output="Ā" />
-        <key id="B" output="B" />
-        <key id="C" output="C" />
+        <key id="B" output="B" longPressKeyIds="amp" longPressDefaultKeyId="amp" />
+        <key id="C" output="C" longPressKeyIds="apos" longPressDefaultKeyId="apos" />
         <key id="D" output="D" longPressKeyIds="dollar pound yen euro cent"
-             longPressDefaultKeyId="euro" />
+             longPressDefaultKeyId="dollar" />
         <key id="E" output="E"
              longPressKeyIds="E-acute E-charon E-caret E-grave E-umlaut"
              longPressDefaultKeyId="E-caret" />
@@ -82,8 +82,8 @@
         <key id="J" output="J" />
         <key id="K" output="K" />
         <key id="L" output="L" />
-        <key id="M" output="M" />
-        <key id="N" output="N" />
+        <key id="M" output="M" longPressKeyIds="plus" longPressDefaultKeyId="plus" />
+        <key id="N" output="N" longPressKeyIds="underscore" longPressDefaultKeyId="underscore" />
         <key id="O" output="O" longPressKeyIds="O-acute O-grave O-umlaut O-caret O-charon O-tilde"
              longPressDefaultKeyId="O-umlaut" />
         <key id="O-umlaut" output="Ö" />
@@ -110,9 +110,9 @@
         <key id="U-tilde" output="Ũ" />
         <key id="U-ring" output="Ů" />
         <key id="U-charon" output="Ū" />
-        <key id="V" output="V" />
+        <key id="V" output="V" longPressKeyIds="caret" longPressDefaultKeyId="caret" />
         <key id="W" output="W" />
-        <key id="X" output="X" />
+        <key id="X" output="X" longPressKeyIds="percent" longPressDefaultKeyId="percent" />
         <key id="Y" output="Y" />
         <key id="Y-umlaut" output="Ÿ" />
         <key id="Y-grave" output="Ỳ" />
@@ -120,7 +120,7 @@
         <key id="Y-caret" output="Ŷ" />
         <key id="Y-tilde" output="Ỹ" />
         <key id="Y-charon" output="Ȳ" />
-        <key id="Z" output="Z" />
+        <key id="Z" output="Z" longPressKeyIds="asterisk" longPressDefaultKeyId="asterisk" />
 
         <!-- Lowercase keys -->
         <key id="a" output="a"
@@ -268,6 +268,20 @@
         </layer>
     </layers>
 
+
+        <!-- Extra symbols to fill the second symbols page -->
+        <key id="bullet" output="•" />
+        <key id="ellipsis" output="…" />
+        <key id="middle-dot" output="·" />
+        <key id="plus-minus" output="±" />
+        <key id="multiply" output="×" />
+        <key id="divide" output="÷" />
+        <key id="infinity" output="∞" />
+        <key id="registered" output="®" />
+        <key id="trademark" output="™" />
+        <key id="copyright" output="©" />
+        <key id="section" output="§" />
+
     <layers formId="touch" minDeviceWidth="1">
         <import path="flex://org.florisboard.k3.foundation/layers-touch.xml" />
 
@@ -275,28 +289,28 @@
             <row keys="q w e r t y u i o p" />
             <row keys="a s d f g h j k l" />
             <row keys="base-to-shift z x c v b n m bksp" />
-            <row keys="symbol-1 comma fn-key space period enter" />
+            <row keys="symbol-1 comma fn-key emoji-key space period enter" />
         </layer>
 
         <layer id="shift">
             <row keys="Q W E R T Y U I O P" />
             <row keys="A S D F G H J K L" />
             <row keys="shift-to-base Z X C V B N M bksp" />
-            <row keys="symbol-1 comma fn-key space period enter" />
+            <row keys="symbol-1 comma fn-key emoji-key space period enter" />
         </layer>
 
         <layer id="symbol-1">
             <row keys="1 2 3 4 5 6 7 8 9 0" />
             <row keys="at hash euro percent amp hyphen plus open-paren close-paren slash" />
             <row keys="symbol-2 asterisk double-quote apos colon semi-colon bang question bksp" />
-            <row keys="base comma numeric space period enter" />
+            <row keys="base comma numeric emoji-key space period enter" />
         </layer>
 
         <layer id="symbol-2">
-            <row keys="tilde grave pipe gap gap gap gap gap gap gap" />
+            <row keys="tilde grave pipe bullet ellipsis middle-dot plus-minus multiply divide infinity" />
             <row keys="yen pound dollar cent caret degree equal open-curly close-curly backslash" />
-            <row keys="symbol-1 underscore gap gap gap gap open-square close-square bksp" />
-            <row keys="base open-angle numeric space close-angle enter" />
+            <row keys="symbol-1 underscore registered trademark copyright section open-square close-square bksp" />
+            <row keys="base open-angle numeric emoji-key space close-angle enter" />
         </layer>
 
         <layer id="numeric">

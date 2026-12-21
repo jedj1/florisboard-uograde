@@ -21,7 +21,7 @@
     "--on-background-disabled": "rgb(175,175,175)",
     "--on-surface": "dynamic-dark-color(onSurface)",
     "--on-surface-variant": "#5f5f5f",
-    "--shape": "rounded-corner(8dp, 8dp, 8dp, 8dp)",
+    "--shape": "rounded-corner(10dp, 10dp, 10dp, 10dp)",
     "--shape-variant": "rounded-corner(12dp, 12dp, 12dp, 12dp)",
     "--shape-chip": "rounded-corner(50%, 50%, 50%, 50%)"
   },
@@ -218,36 +218,38 @@
   "smartbar-candidate-word": {
     "background": "transparent",
     "foreground": "var(--on-background)",
-    "font-size": "17sp",
+    "font-size": "19sp",
     "margin": "4dp",
     "padding": "8dp 0dp",
     "shape": "rectangle()",
     "text-max-lines": "1",
-    "text-overflow": "ellipsis"
+    "text-overflow": "ellipsis",
+    "font-weight": "semibold"
   },
   "smartbar-candidate-word:pressed": {
     "background": "var(--surface-variant)",
     "foreground": "var(--on-surface)",
-    "shape": "rounded-corner(6dp, 6dp, 6dp, 6dp)"
+    "shape": "rounded-corner(10dp, 10dp, 10dp, 10dp)"
   },
   "smartbar-candidate-word-secondary-text": {
-    "font-size": "8sp",
+    "font-size": "10sp",
     "margin": "0dp 2dp 0dp 0dp"
   },
   "smartbar-candidate-clip": {
     "background": "transparent",
     "foreground": "var(--on-background)",
-    "font-size": "17sp",
+    "font-size": "19sp",
     "margin": "4dp",
     "padding": "8dp 0dp",
     "shape": "rounded-corner(8%, 8%, 8%, 8%)",
     "text-max-lines": "1",
-    "text-overflow": "ellipsis"
+    "text-overflow": "ellipsis",
+    "font-weight": "semibold"
   },
   "smartbar-candidate-clip:pressed": {
     "background": "var(--surface-variant)",
     "foreground": "var(--on-surface)",
-    "shape": "rounded-corner(8%, 8%, 8%, 8%)"
+    "shape": "rounded-corner(10dp, 10dp, 10dp, 10dp)"
   },
   "smartbar-candidate-clip-icon": {
     "margin": "0dp 0dp 4dp 0dp"

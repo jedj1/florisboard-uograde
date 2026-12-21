@@ -37,6 +37,7 @@ import androidx.compose.ui.util.fastCoerceIn
 import androidx.compose.ui.util.fastFold
 import androidx.compose.ui.util.fastForEach
 import dev.patrickgold.florisboard.app.FlorisPreferenceStore
+import dev.patrickgold.florisboard.ime.keyboard3.ImeActions
 import dev.patrickgold.florisboard.ime.keyboard3.ImeController
 import dev.patrickgold.florisboard.ime.keyboard3.LocalImeController
 import dev.patrickgold.florisboard.ime.keyboard3.touch.InputShiftState
@@ -86,6 +87,7 @@ sealed interface TrackedPointer {
         override val downKey: TouchKey,
         val longPress: LongPress,
         val repeatJob: Job?,
+        val spaceCursorSteps: Int = 0,
     ) : TrackedPointer
 }
 
@@ -300,6 +302,25 @@ class PointerTracker(
                     )
                 }
             }
+            // Space bar slide: horizontal finger movement moves the cursor through the text,
+            // one arrow per 40% of the space key width; the space itself is suppressed on up.
+            if (trackedPointer.downKey.isSuitableForSpaceBarDisplayOverride) {
+                val dx = move.position.x - trackedPointer.down.position.x
+                val stepWidth = trackedPointer.downKey.bounds.width * size.width * 0.4f
+                val newSteps = if (stepWidth > 0f) (dx / stepWidth).toInt() else 0
+                if (newSteps != trackedPointer.spaceCursorSteps) {
+                    val oldSteps = trackedPointer.spaceCursorSteps
+                    imeController.updateState {
+                        if (newSteps > oldSteps) {
+                            repeat(newSteps - oldSteps) { emit(ImeActions.ArrowRight) }
+                        } else {
+                            repeat(oldSteps - newSteps) { emit(ImeActions.ArrowLeft) }
+                        }
+                    }
+                    interactionController.performFeedback(InteractionKind.TextHandleMove)
+                    trackedOutputPointer.value = trackedPointer.copy(spaceCursorSteps = newSteps)
+                }
+            }
         }
     }
 
@@ -326,6 +347,7 @@ class PointerTracker(
             trackedPointer.repeatJob?.cancel()
             imeController.updateState {
                 val output = when {
+                    trackedPointer.spaceCursorSteps != 0 -> null
                     trackedPointer.downKey == trackedMultiTapSeq.value?.touchKey -> null
                     trackedPointer.longPress.shouldShowExtendedPopup() -> {
                         trackedPointer.longPress.extendedKeys.getOrNull(trackedPointer.longPress.extendedFocusedIndex)

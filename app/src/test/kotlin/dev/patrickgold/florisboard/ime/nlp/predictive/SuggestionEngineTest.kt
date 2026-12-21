@@ -82,4 +82,31 @@ class SuggestionEngineTest : FunSpec({
     test("word with no close dictionary match yields nothing") {
         engine.suggest("mispel").shouldBeEmpty()
     }
+
+    test("completions rank above more frequent corrections") {
+        val e = SuggestionEngine(mapOf("ax" to 255, "abc" to 3))
+        val top = e.suggest("ab").first()
+        top.word shouldBe "abc"
+        top.isCompletion shouldBe true
+    }
+
+    test("two-edit corrections are never auto-committed") {
+        // gjs -> his is two adjacent-key substitutions (1.1 weighted distance)
+        engine.suggest("gjs").none { it.isEligibleForAutoCommit } shouldBe true
+    }
+
+    test("queries with digits are never auto-committed") {
+        engine.suggest("w2rd").none { it.isEligibleForAutoCommit } shouldBe true
+    }
+
+    test("mixed-case queries are never auto-committed") {
+        // iPhone-style words: uppercase beyond the first letter
+        engine.suggest("WOod").none { it.isEligibleForAutoCommit } shouldBe true
+        // A capitalized typo is still corrected (case restored by the provider)
+        engine.suggest("Wrod").first().word shouldBe "word"
+    }
+
+    test("topWords returns the most frequent words") {
+        engine.topWords(3).map { it.word } shouldBe listOf("the", "of", "to")
+    }
 })

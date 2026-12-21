@@ -416,9 +416,13 @@ class ImeController(
                 ImeActions.ShowInputMethodPicker -> FlorisImeService.showImePicker()
                 ImeActions.SwitchToPrevInputMethod -> FlorisImeService.switchToPrevInputMethod()
                 ImeActions.SwitchToNextInputMethod -> FlorisImeService.switchToNextInputMethod()
-                ImeActions.ShowSubtypePicker -> {} // TODO
-                ImeActions.SwitchToPrevSubtype -> {} // TODO
-                ImeActions.SwitchToNextSubtype -> {} // TODO
+                ImeActions.ShowSubtypePicker -> {
+                    state = state.copy(
+                        flags = state.flags.withSubtypeSelectionVisible(true),
+                    )
+                }
+                ImeActions.SwitchToPrevSubtype -> subtypeManager.switchToPrevSubtype()
+                ImeActions.SwitchToNextSubtype -> subtypeManager.switchToNextSubtype()
                 ImeActions.ToggleActionsEditor -> {
                     state = state.copy(
                         flags = state.flags
@@ -538,6 +542,12 @@ class ImeController(
         fun emitCompletion(candidate: SuggestionCandidate): Boolean {
             val text = candidate.text.toString()
             if (text.isEmpty() || state.editor.info.isRawInputEditor) return false
+            // Next-word suggestion: nothing is composed, so insert at the cursor with a trailing
+            // space instead of replacing a composition.
+            if (state.content.composition == null) {
+                emitText((text + " ").asK3String())
+                return true
+            }
             return replaceComposingWordWith(text, appendSpaceAfter = true)
         }
 

@@ -33,6 +33,7 @@ data class Suggestion(
     val isExact: Boolean = false,
     val isCompletion: Boolean = false,
     val isEligibleForAutoCommit: Boolean = false,
+    val distance: Double = 0.0,
 )
 
 /**
@@ -74,6 +75,10 @@ class SuggestionEngine(
     /**
      * Produces up to [maxCount] suggestions for the current composing [rawQuery], best first.
      * Confidence values are normalized to 0..1 (1.0 only for an exact dictionary match).
+     *
+     * Ranking is tiered: exact matches first, then completions of the typed prefix, then
+     * corrections — within each tier candidates are ordered by confidence. This keeps
+     * "wor" -> "world" ahead of a frequent-but-distant correction like "of".
      */
     fun suggest(rawQuery: String, maxCount: Int = 8): List<Suggestion> {
         val query = rawQuery.lowercase()
@@ -94,22 +99,40 @@ class SuggestionEngine(
                 else -> editDistance.distance(query, e.word, maxDistance = MaxCorrectionDistance) ?: continue
             }
             val raw = e.logFreq - if (isCompletion) CompletionPenalty else CorrectionPenalty * d
-            scored.add(Suggestion(e.word, normalized(raw), isCompletion = isCompletion))
+            scored.add(Suggestion(e.word, normalized(raw), isCompletion = isCompletion, distance = d))
         }
 
         val ranked = scored.distinctBy { it.word }
-            .sortedWith(compareByDescending<Suggestion> { it.confidence })
+            .sortedWith(
+                compareByDescending<Suggestion> { it.isExact }
+                    .thenByDescending { it.isCompletion }
+                    .thenByDescending { it.confidence },
+            )
             .take(maxCount)
 
-        // Auto-commit: best non-exact suggestion, gated on length and a clear margin over the
-        // exact word's score, so we never fight the user on an intentional short/rare word.
+        // Auto-commit: best non-exact suggestion, gated on length, a single edit op and a clear
+        // margin over the exact word's score, so we never fight the user on an intentional
+        // short/rare word, an acronym or anything containing digits.
         val exactConfidence = exact?.let { normalized(it.logFreq) } ?: 0.0
         val auto = ranked.firstOrNull { c ->
             !c.isExact &&
                 rawQuery.length >= AutoCommitMinWordLength &&
+                c.distance <= MaxAutoCommitDistance &&
+                rawQuery.none { it.isDigit() } &&
+                rawQuery.drop(1).none { it.isUpperCase() } &&
                 c.confidence >= exactConfidence + AutoCommitMargin
         }
         return ranked.map { c -> c.copy(isEligibleForAutoCommit = c === auto) }
+    }
+
+    /**
+     * The most frequent dictionary words, best first. Used as next-word suggestions when no
+     * word is currently being composed (unigram dictionary: no bigram context available).
+     */
+    fun topWords(maxCount: Int): List<Suggestion> {
+        return entries.values.sortedByDescending { it.logFreq }
+            .take(maxCount)
+            .map { Suggestion(it.word, normalized(it.logFreq), isExact = true) }
     }
 
     companion object {
@@ -123,6 +146,8 @@ class SuggestionEngine(
         const val AutoCommitMinWordLength = 3
         /** Confidence must exceed the exact word's by this margin (normalized 0..1) to auto-commit. */
         const val AutoCommitMargin = 0.25
+        /** Only auto-commit corrections that are a single keyboard edit away (sub/adjacent/transposition/insert/delete). */
+        const val MaxAutoCommitDistance = 1.05
 
         private val FallbackWords = mapOf(
             "a" to 6, "an" to 5, "and" to 5, "are" to 5, "as" to 5, "at" to 5, "be" to 5,
