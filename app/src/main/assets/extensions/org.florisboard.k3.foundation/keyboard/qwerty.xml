@@ -134,8 +134,8 @@
         <key id="a-tilde" output="ã" />
         <key id="a-ring" output="å" />
         <key id="a-charon" output="ā" />
-        <key id="b" output="b" />
-        <key id="c" output="c" />
+        <key id="b" output="b" longPressKeyIds="amp" longPressDefaultKeyId="amp" />
+        <key id="c" output="c" longPressKeyIds="apos" longPressDefaultKeyId="apos" />
         <key id="d" output="d" longPressKeyIds="dollar pound yen euro cent"
              longPressDefaultKeyId="euro" />
         <key id="e" output="e"
@@ -163,8 +163,8 @@
         <key id="j" output="j" />
         <key id="k" output="k" />
         <key id="l" output="l" />
-        <key id="m" output="m" />
-        <key id="n" output="n" />
+        <key id="m" output="m" longPressKeyIds="plus" longPressDefaultKeyId="plus" />
+        <key id="n" output="n" longPressKeyIds="underscore" longPressDefaultKeyId="underscore" />
         <key id="o" output="o" longPressKeyIds="o-acute o-grave o-umlaut o-caret o-charon o-tilde"
              longPressDefaultKeyId="o-umlaut" />
         <key id="o-umlaut" output="ö" />
@@ -191,9 +191,9 @@
         <key id="u-tilde" output="ũ" />
         <key id="u-ring" output="ů" />
         <key id="u-charon" output="ū" />
-        <key id="v" output="v" />
+        <key id="v" output="v" longPressKeyIds="caret" longPressDefaultKeyId="caret" />
         <key id="w" output="w" />
-        <key id="x" output="x" />
+        <key id="x" output="x" longPressKeyIds="percent" longPressDefaultKeyId="percent" />
         <key id="y" output="y" />
         <key id="y-umlaut" output="ÿ" />
         <key id="y-grave" output="ỳ" />
@@ -201,7 +201,7 @@
         <key id="y-caret" output="ŷ" />
         <key id="y-tilde" output="ỹ" />
         <key id="y-charon" output="ȳ" />
-        <key id="z" output="z" />
+        <key id="z" output="z" longPressKeyIds="asterisk" longPressDefaultKeyId="asterisk" />
         <!-- extra chars -->
         <key id="numero-sign" output="\u{2116}" />
         <key id="permille" output="\u{2030}" />
