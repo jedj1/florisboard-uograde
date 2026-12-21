@@ -8,6 +8,13 @@
     <!-- Permission needed to create notifications on devices running Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
+    <!-- Permission gating the keyboard control API for trusted client apps (e.g. the RikkaHub agent) -->
+    <permission
+        android:name="dev.patrickgold.florisboard.permission.AGENT_KEYBOARD_API"
+        android:label="@string/floris_app_name"
+        android:protectionLevel="normal"/>
+    <uses-permission android:name="dev.patrickgold.florisboard.permission.AGENT_KEYBOARD_API"/>
+
     <!-- Android 11+ only: Define that FlorisBoard requests to see all apps that
           ship with an IME or Spell Check service. This is used to guide the user
           in the Settings Ui why FlorisBoard may not be working.
@@ -48,6 +55,16 @@
                 <action android:name="android.view.InputMethod"/>
             </intent-filter>
             <meta-data android:name="android.view.im" android:resource="@xml/method"/>
+        </service>
+
+        <!-- Keyboard control API for trusted client apps (bind or startService with ACTION_* intents) -->
+        <service
+            android:name="dev.patrickgold.florisboard.api.KeyboardApiService"
+            android:permission="dev.patrickgold.florisboard.permission.AGENT_KEYBOARD_API"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="dev.patrickgold.florisboard.api.action.BIND"/>
+            </intent-filter>
         </service>
 
         <!-- Spellchecker service -->
