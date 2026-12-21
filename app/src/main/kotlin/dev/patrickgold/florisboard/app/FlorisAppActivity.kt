@@ -18,6 +18,9 @@ package dev.patrickgold.florisboard.app
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import java.io.File
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -177,6 +180,20 @@ class FlorisAppActivity : ComponentActivity() {
         intentToBeHandled = null
     }
 
+    /**
+     * Tapping a personal language model file (magic "FLPLM") in the Files app opens this activity
+     * via the existing octet-stream VIEW/SEND filters; copy it into filesDir so the runtime
+     * loader picks it up. Anything else is not a personal model and returns false.
+     */
+    private fun importPersonalLanguageModelIfMatches(uri: Uri): Boolean = runCatching {
+        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
+        if (bytes.size < 7 || !bytes.copyOfRange(0, 6).toString(Charsets.US_ASCII).startsWith("FLPLM")) {
+            return false
+        }
+        File(filesDir, "personal_lm.bin").writeBytes(bytes)
+        true
+    }.getOrDefault(false)
+
     @Composable
     private fun AppContent() {
         val interactionController = rememberAndroidInteractionController(prefs)
@@ -229,7 +246,15 @@ class FlorisAppActivity : ComponentActivity() {
                     } else {
                         intent.clipData!!.getItemAt(0).uri
                     }
-                    navController.navigate(Routes.Ext.Import(ExtensionImportScreenType.EXT_ANY, givenUriStr = uri.toString()))
+                    if (importPersonalLanguageModelIfMatches(uri)) {
+                        Toast.makeText(
+                            this@FlorisAppActivity,
+                            "Personal language model imported",
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    } else {
+                        navController.navigate(Routes.Ext.Import(ExtensionImportScreenType.EXT_ANY, givenUriStr = uri.toString()))
+                    }
                 }
             }
             intentToBeHandled = null
