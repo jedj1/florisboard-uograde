@@ -117,6 +117,10 @@ configure<ApplicationExtension> {
         named("release") {
             versionNameSuffix = projectVersionNameSuffix
 
+            // Sign release with the debug keystore so the APK installs as
+            // dev.patrickgold.florisboard — the package the RikkaHub keyboard API client binds to.
+            signingConfig = signingConfigs.getByName("debug")
+
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             isMinifyEnabled = true
             isShrinkResources = true
