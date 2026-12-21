@@ -19,6 +19,7 @@ package dev.patrickgold.florisboard.ime.nlp.latin
 import android.content.Context
 import dev.patrickgold.florisboard.appContext
 import dev.patrickgold.florisboard.ime.core.Subtype
+import dev.patrickgold.florisboard.ime.nlp.PersonalLanguageModel
 import dev.patrickgold.florisboard.ime.nlp.SpellingProvider
 import dev.patrickgold.florisboard.ime.nlp.SpellingResult
 import dev.patrickgold.florisboard.ime.nlp.SuggestionCandidate
@@ -123,27 +124,75 @@ class LatinLanguageProvider(context: Context) : SpellingProvider, SuggestionProv
             val textBefore = content.surroundingText.textBefore
             val atSentenceStart = textBefore.isBlank() ||
                 textBefore.trimEnd().lastOrNull() in setOf('.', '!', '?')
-            return suggestionEngine().topWords(maxCandidateCount).map { s ->
-                WordSuggestionCandidate(
-                    text = if (atSentenceStart) s.word.capitalizeFirst() else s.word,
-                    confidence = s.confidence,
-                    isEligibleForAutoCommit = false,
-                    sourceProvider = this@LatinLanguageProvider,
-                )
+            // Next-word prediction: personal bigrams for the previous word take priority (they are
+            // the user's own phrasings), the dictionary's most frequent words fill the remainder.
+            val personal = PersonalLanguageModel.get(appContext)
+            val prevWord = textBefore.trimEnd().substringAfterLast(' ', "").lowercase()
+            val personalNext = if (atSentenceStart) {
+                emptyList()
+            } else {
+                personal?.nextWords(prevWord, maxCandidateCount).orEmpty()
+            }
+            return buildList {
+                personalNext.forEach { w ->
+                    add(WordSuggestionCandidate(
+                        text = w.capitalizeFirstIf(isCapitalizedWord = false),
+                        confidence = 1.0,
+                        isEligibleForAutoCommit = false,
+                        sourceProvider = this@LatinLanguageProvider,
+                    ))
+                }
+                if (size < maxCandidateCount) {
+                    suggestionEngine().topWords(maxCandidateCount - size).forEach { s ->
+                        add(WordSuggestionCandidate(
+                            text = s.word.capitalizeFirstIf(atSentenceStart),
+                            confidence = s.confidence,
+                            isEligibleForAutoCommit = false,
+                            sourceProvider = this@LatinLanguageProvider,
+                        ))
+                    }
+                }
             }
         }
 
         val isCapitalized = word.first().isUpperCase()
+        val probe = word.lowercase()
+        val personal = PersonalLanguageModel.get(appContext)
+        // Words the user types often rank above equally-likely dictionary alternatives.
+        val personalBoost = personal?.let { 0.2 * minOf(1.0, it.count(probe) / 5.0) } ?: 0.0
         val engineSuggestions = suggestionEngine().suggest(word, maxCandidateCount)
-        return engineSuggestions.map { suggestion ->
-            WordSuggestionCandidate(
-                text = if (isCapitalized) suggestion.word.capitalizeFirst() else suggestion.word,
-                confidence = suggestion.confidence,
-                isEligibleForAutoCommit = suggestion.isEligibleForAutoCommit,
-                sourceProvider = this@LatinLanguageProvider,
-            )
+            .map { suggestion ->
+                if (personalBoost > 0.0) suggestion.copy(confidence = suggestion.confidence + personalBoost) else suggestion
+            }
+            .sortedByDescending { it.confidence }
+        return buildList {
+            engineSuggestions.forEach { suggestion ->
+                add(WordSuggestionCandidate(
+                    text = suggestion.word.capitalizeFirstIf(isCapitalized),
+                    confidence = suggestion.confidence,
+                    isEligibleForAutoCommit = suggestion.isEligibleForAutoCommit,
+                    sourceProvider = this@LatinLanguageProvider,
+                ))
+            }
+            // Personal vocabulary absent from the dictionary (pidgin, names, habitual spellings)
+            // still deserves a slot as a low-confidence completion.
+            if (personal != null && size < maxCandidateCount) {
+                personal.wordsWithPrefix(probe, maxCandidateCount - size).forEach { w ->
+                    if (none { it.text.toString().equals(w, ignoreCase = true) }) {
+                        add(WordSuggestionCandidate(
+                            text = w.capitalizeFirstIf(isCapitalized),
+                            confidence = 0.3 + 0.1 * minOf(1.0, personal.count(w) / 5.0),
+                            isEligibleForAutoCommit = false,
+                            sourceProvider = this@LatinLanguageProvider,
+                        ))
+                    }
+                }
+            }
         }
     }
+
+    private fun String.capitalizeFirstIf(isCapitalizedWord: Boolean): String =
+        if (isCapitalizedWord) capitalizeFirst() else this
 
     /**
      * Returns the predictive engine for the loaded dictionary, building it on first use.
