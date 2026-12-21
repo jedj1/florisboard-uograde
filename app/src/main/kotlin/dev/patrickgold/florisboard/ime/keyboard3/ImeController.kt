@@ -574,8 +574,6 @@ class ImeController(
             val content = state.content
             val composition = content.composition ?: return false
             if (composition.isCollapsed()) return false
-            val typedWord = content.compositionText ?: return false
-            if (text == typedWord) return false
             val textBefore = content.surroundingText.textBefore
             val startInWindow = composition.min - content.offset
             val endInWindow = composition.max - content.offset
@@ -594,16 +592,21 @@ class ImeController(
             state.editor.replaceText(range, committedText, newSelection, null)
             val freshSurrounding = state.editor.getSurroundingText(50, 10)
             if (freshSurrounding == K3SurroundingText.Empty) {
-                // Editor unreachable: mirror the change into the tracked state manually.
+                // Editor unreachable: mirror the change into the tracked state manually. The
+                // input context MUST be refreshed as well, otherwise the next emitText() rebuilds
+                // the text window from the stale pre-tap context and erases the committed word.
+                val newTextBefore = textBefore.replaceRange(startInWindow, endInWindow, committedText)
                 state = state.copy(
                     content = content.copy(
                         selection = newSelection,
                         composition = null,
                         surroundingText = content.surroundingText.copy(
-                            textBefore = textBefore.replaceRange(startInWindow, endInWindow, committedText),
+                            textBefore = newTextBefore,
                         ),
+                        inputContext = newTextBefore.asK3String().normalize(NormalizationForm.NFD),
                     ),
                 )
+                reevaluateInputShiftState()
             } else {
                 resetContent(newSelection, freshSurrounding)
             }
