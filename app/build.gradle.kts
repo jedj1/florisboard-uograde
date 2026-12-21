@@ -94,6 +94,7 @@ configure<ApplicationExtension> {
     buildFeatures {
         buildConfig = true
         compose = true
+        aidl = true
     }
 
     buildTypes {
