@@ -156,14 +156,15 @@ private fun SmartbarMainRow(modifier: Modifier = Modifier) {
         nlpManager.autoExpandCollapseSmartbarActions(null, inlineSuggestions)
     }
     // Predictive text trigger: whenever the composed word or the text before it changes, ask the
-    // NLP manager for suggestions. The strip clears on an empty field and after a full stop
-    // (sentence boundary); a word-final space keeps next-word guesses alive.
+    // NLP manager for suggestions. The strip clears on an empty field and after a sentence
+    // terminator (. ? !); a word-final space keeps next-word guesses alive.
     val composingWord = imeState.content.compositionText
     val textBefore = imeState.content.surroundingText.textBefore
     val trimmedBefore = textBefore.trimEnd()
     LaunchedEffect(composingWord, textBefore) {
         when {
-            prefs.suggestion.enabled.get() && trimmedBefore.isNotEmpty() && !trimmedBefore.endsWith('.') ->
+            prefs.suggestion.enabled.get() && trimmedBefore.isNotEmpty() &&
+                !trimmedBefore.endsWith('.') && !trimmedBefore.endsWith('?') && !trimmedBefore.endsWith('!') ->
                 nlpManager.suggest(subtypeManager.activeSubtype, imeState.content)
             else -> nlpManager.clearSuggestions()
         }
