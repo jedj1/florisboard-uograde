@@ -224,7 +224,7 @@
     "shape": "rectangle()",
     "text-max-lines": "1",
     "text-overflow": "ellipsis",
-    "font-weight": "semibold"
+    "font-weight": "600"
   },
   "smartbar-candidate-word:pressed": {
     "background": "var(--surface-variant)",
@@ -244,7 +244,7 @@
     "shape": "rounded-corner(8%, 8%, 8%, 8%)",
     "text-max-lines": "1",
     "text-overflow": "ellipsis",
-    "font-weight": "semibold"
+    "font-weight": "600"
   },
   "smartbar-candidate-clip:pressed": {
     "background": "var(--surface-variant)",
@@ -485,6 +485,6 @@
     "text-overflow": "ellipsis"
   },
   "smartbar-candidate-word[auto-commit=1]": {
-    "font-weight": "semibold"
+    "font-weight": "600"
   }
 }

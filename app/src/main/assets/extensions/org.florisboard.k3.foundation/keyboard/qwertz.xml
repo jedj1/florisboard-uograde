@@ -233,6 +233,18 @@
         <key id="7-numeric" width="3" output="7" />
         <key id="8-numeric" width="3" output="8" />
         <key id="9-numeric" width="3" output="9" />
+        <!-- Extra symbols to fill the second symbols page -->
+        <key id="bullet" output="•" />
+        <key id="ellipsis" output="…" />
+        <key id="middle-dot" output="·" />
+        <key id="plus-minus" output="±" />
+        <key id="multiply" output="×" />
+        <key id="divide" output="÷" />
+        <key id="infinity" output="∞" />
+        <key id="registered" output="®" />
+        <key id="trademark" output="™" />
+        <key id="copyright" output="©" />
+        <key id="section" output="§" />
     </keys>
 
     <flicks>
@@ -268,19 +280,6 @@
         </layer>
     </layers>
 
-
-        <!-- Extra symbols to fill the second symbols page -->
-        <key id="bullet" output="•" />
-        <key id="ellipsis" output="…" />
-        <key id="middle-dot" output="·" />
-        <key id="plus-minus" output="±" />
-        <key id="multiply" output="×" />
-        <key id="divide" output="÷" />
-        <key id="infinity" output="∞" />
-        <key id="registered" output="®" />
-        <key id="trademark" output="™" />
-        <key id="copyright" output="©" />
-        <key id="section" output="§" />
 
     <layers formId="touch" minDeviceWidth="1">
         <import path="flex://org.florisboard.k3.foundation/layers-touch.xml" />
