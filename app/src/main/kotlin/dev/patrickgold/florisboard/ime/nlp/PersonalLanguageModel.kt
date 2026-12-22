@@ -222,9 +222,11 @@ class PersonalLanguageModel private constructor(
                     val a = d.readInt()
                     val b = d.readInt()
                     val c = d.readInt()
-                    val wa = words.getOrNull(a)?.first ?: continue
-                    val wb = words.getOrNull(b)?.first ?: continue
-                    bigrams.add(Triple(wa, wb, c))
+                    val wa = words.getOrNull(a)?.first
+                    val wb = words.getOrNull(b)?.first
+                    if (wa != null && wb != null) {
+                        bigrams.add(Triple(wa, wb, c))
+                    }
                 }
                 return words to bigrams
             }
