@@ -573,7 +573,14 @@ class ImeController(
         }
 
         private fun isLearningAllowed(): Boolean {
-            if (prefs.suggestion.incognitoMode.get() || prefs.suggestion.forceIncognitoModeFromDynamic.get()) return false
+            val incognito = when (prefs.suggestion.incognitoMode.get()) {
+                IncognitoMode.FORCE_OFF -> false
+                IncognitoMode.FORCE_ON -> true
+                IncognitoMode.DYNAMIC_ON_OFF ->
+                    state.editor.info.imeOptions.flagNoPersonalizedLearning ||
+                        prefs.suggestion.forceIncognitoModeFromDynamic.get()
+            }
+            if (incognito) return false
             val inputType = state.editor.info.base.inputType
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             if (inputType and InputType.TYPE_MASK_CLASS != InputType.TYPE_CLASS_TEXT) return false
